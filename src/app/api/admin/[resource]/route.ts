@@ -11,7 +11,7 @@ const jsonObject = z.record(z.string(), z.unknown());
 const variantSchema = z.object({ id: z.string().optional(), sku: z.string().trim().optional().nullable(), label: z.string().trim().min(1).default("Default"), price: z.number().int().nonnegative(), compareAtPrice: z.number().int().nonnegative().nullable().optional(), stock: z.number().int().nonnegative(), isActive: z.boolean().default(true) });
 const productSchema = z.object({ id: z.string().optional(), categoryId: z.string().nullable().optional(), name: z.string().trim().min(1), slug: z.string().trim().min(1), code: z.string().trim().nullable().optional(), description: z.string().default(""), price: z.number().int().nonnegative().default(0), stock: z.number().int().nonnegative().default(0), shortDescription: z.string().nullable().optional(), status: z.nativeEnum(ProductStatus).default("DRAFT"), isFeatured: z.boolean().default(false), images: z.array(z.object({ url: z.string().min(1).refine((value) => value.startsWith("/") || /^https?:\/\//.test(value), "Image URL must be an absolute HTTP(S) URL or a site-relative path."), alt: z.string().nullable().optional() })).default([]), variants: z.array(variantSchema).default([]) });
 const categorySchema = z.object({ id: z.string().optional(), name: z.string().trim().min(1), slug: z.string().trim().min(1), description: z.string().nullable().optional(), imageUrl: z.string().nullable().optional(), isActive: z.boolean().default(true), sortOrder: z.number().int().default(0),  });
-const settingsKeys = ["hero", "contact", "shipping", "payment"] as const;
+const settingsKeys = ["hero", "branding", "contact", "shipping", "payment"] as const;
 
 export async function GET(request: NextRequest, context: { params: Promise<{ resource: string }> }) {
   const auth = await requireAdmin(); if (auth.response) return auth.response;
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ res
     if (resource === "orders") { const status = request.nextUrl.searchParams.get("status"); const valid = ["PENDING", "PAID", "SHIPPING", "COMPLETED", "CANCELLED"]; return NextResponse.json(await prisma.order.findMany({ where: status && valid.includes(status) ? { status: status as OrderStatus } : {}, include: { items: true, payment: true }, orderBy: { createdAt: "desc" }, take: 200 })); }
     if (resource === "settings") {
       const rows = await prisma.storeSetting.findMany({ where: { key: { in: [...settingsKeys] } } });
-      const fallback = { hero: shopConfig.hero, contact: shopConfig.contact, shipping: shopConfig.shipping, payment: shopConfig.payment };
+      const fallback = { hero: shopConfig.hero, branding: { logoUrl: shopConfig.logoUrl }, contact: shopConfig.contact, shipping: shopConfig.shipping, payment: shopConfig.payment };
       const values = Object.fromEntries(settingsKeys.map(key => [key, rows.find(row => row.key === key)?.value ?? fallback[key]]));
       return NextResponse.json({ settings: values, fallback, sensitive: ["BANK_ID", "BANK_ACCOUNT_NUMBER", "BANK_ACCOUNT_NAME"] });
     }
@@ -75,6 +75,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
       if (p.data.key === "shipping") { const s = z.object({ freeShippingThreshold: z.number().nonnegative(), defaultFee: z.number().nonnegative(), policyUrl: z.string() }).safeParse(p.data.value); if (!s.success) return NextResponse.json({ error: s.error.flatten() }, { status: 400 }); }
       if (p.data.key === "payment") { const s = z.object({ codEnabled: z.boolean(), vietQrEnabled: z.boolean() }).safeParse(p.data.value); if (!s.success) return NextResponse.json({ error: s.error.flatten() }, { status: 400 }); }
       if (p.data.key === "hero") { const s = z.object({ eyebrow: z.string(), title: z.string(), subtitle: z.string(), imageUrl: z.string(), ctaLabel: z.string(), ctaHref: z.string() }).safeParse(p.data.value); if (!s.success) return NextResponse.json({ error: s.error.flatten() }, { status: 400 }); }
+      if (p.data.key === "branding") { const s = z.object({ logoUrl: z.string() }).safeParse(p.data.value); if (!s.success) return NextResponse.json({ error: s.error.flatten() }, { status: 400 }); }
       if (p.data.key === "contact") { const s = z.object({ email: z.string(), phone: z.string(), address: z.string(), socialLinks: z.object({ facebook: z.string(), instagram: z.string() }) }).safeParse(p.data.value); if (!s.success) return NextResponse.json({ error: s.error.flatten() }, { status: 400 }); }
       const row = await prisma.storeSetting.upsert({ where: { key: p.data.key }, create: { key: p.data.key, value: p.data.value as Prisma.InputJsonValue }, update: { value: p.data.value as Prisma.InputJsonValue } }); return NextResponse.json(row);
     }

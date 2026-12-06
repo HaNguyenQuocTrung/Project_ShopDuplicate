@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { ImageUploader } from "@/components/admin/image-uploader";
 
 type Resource = "categories" | "products" | "orders" | "settings";
 type Row = Record<string, unknown>;
@@ -9,6 +10,15 @@ const title = (value: unknown) => typeof value === "string" || typeof value === 
 export function AdminConsole({ resource }: { resource: Resource }) {
   const [rows, setRows] = useState<Row[]>([]); const [settings, setSettings] = useState<Row>({}); const [key, setKey] = useState("hero");
   const [editor, setEditor] = useState(() => pretty(resource === "categories" ? { name: "", slug: "", description: "", imageUrl: null, isActive: true, sortOrder: 0 } : resource === "products" ? { categoryId: null, name: "", slug: "", code: null, description: "", price: 0, stock: 0, shortDescription: "", status: "DRAFT", isFeatured: false, images: [], variants: [] } : {})); const [editingId, setEditingId] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false); const [statusFilter, setStatusFilter] = useState("ALL");
+  const editorObject = (() => { try { return JSON.parse(editor) as Row; } catch { return {}; } })();
+  const imageUrls = resource === "products" ? (Array.isArray(editorObject.images) ? editorObject.images.map((image) => typeof image === "string" ? image : title((image as Row).url)).filter((url) => url !== "—") : []) : resource === "settings" && key === "hero" ? (typeof editorObject.imageUrl === "string" && editorObject.imageUrl ? [editorObject.imageUrl] : []) : resource === "settings" && key === "branding" ? (typeof editorObject.logoUrl === "string" && editorObject.logoUrl ? [editorObject.logoUrl] : []) : [];
+  const updateImages = (urls: string[]) => {
+    const next = (() => { try { return JSON.parse(editor) as Row; } catch { return {}; } })();
+    if (resource === "products") next.images = urls.map((url) => ({ url, alt: null }));
+    else if (key === "hero") next.imageUrl = urls[0] ?? "";
+    else if (key === "branding") next.logoUrl = urls[0] ?? "";
+    setEditor(pretty(next));
+  };
   const load = useCallback(async () => { setBusy(true); try { const query = resource === "orders" && statusFilter !== "ALL" ? `?status=${statusFilter}` : ""; const response = await fetch(`/api/admin/${resource}${query}`, { cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error ?? "Load failed"); if (resource === "settings") { setSettings(data.settings); setEditor(pretty(data.settings[key] ?? {})); } else setRows(Array.isArray(data) ? data : []); } catch (error) { setMessage(error instanceof Error ? error.message : "Load failed"); } finally { setBusy(false); } }, [resource, key, statusFilter]);
   // Fetch remote admin data when the selected resource/filter changes.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -24,8 +34,11 @@ export function AdminConsole({ resource }: { resource: Resource }) {
   const displayRows = resource === "settings" ? [] : rows;
   return <section className="space-y-6"><div><h2 className="text-2xl font-semibold">{headings[resource]}</h2><p className="mt-1 text-sm text-neutral-500">Manage store data through validated, administrator-only operations.</p></div>
     <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">{resource === "settings" ? "Update configuration" : editingId ? "Edit record" : "Create record"}</h3>{editingId && <button className="text-sm underline" onClick={() => { setEditingId(""); setEditor("{}"); }}>Cancel edit</button>}</div>
-      {resource === "settings" && <label className="mb-3 block text-sm">Setting group<select className="mt-1 block w-full rounded-lg border p-2" value={key} onChange={e => { setKey(e.target.value); setEditor(pretty(settings[e.target.value] ?? {})); }}><option value="hero">Hero / banner</option><option value="contact">Contact details</option><option value="shipping">Shipping fees</option><option value="payment">Payment methods</option></select></label>}
+      {resource === "settings" && <label className="mb-3 block text-sm">Setting group<select className="mt-1 block w-full rounded-lg border p-2" value={key} onChange={e => { setKey(e.target.value); setEditor(pretty(settings[e.target.value] ?? {})); }}><option value="branding">Store logo</option><option value="hero">Hero / banner</option><option value="contact">Contact details</option><option value="shipping">Shipping fees</option><option value="payment">Payment methods</option></select></label>}
       <p className="mb-2 text-xs text-neutral-500">{resource === "products" ? "Include variants as an array. Each product needs a name, slug, description, base price and stock. Category and variants are optional. Images use [{ url, alt }]; variants use { label, price, stock, sku }." : resource === "settings" ? "Only the selected setting group is saved; unset groups use src/config/shop.config.ts and environment defaults." : "Edit the JSON fields below. The editor starts with a valid template; for edits, the selected record ID is retained."}</p>
+      {resource === "products" && <div className="mb-5"><ImageUploader label="Product gallery" value={imageUrls} onChange={updateImages} multiple /></div>}
+      {resource === "settings" && key === "branding" && <div className="mb-5"><ImageUploader label="Store logo" value={imageUrls} onChange={updateImages} multiple={false} /><p className="mt-2 text-xs text-neutral-500">Remove the uploaded logo and save an empty value to use the logo from shop.config.ts.</p></div>}
+      {resource === "settings" && key === "hero" && <div className="mb-5"><ImageUploader label="Hero banner image" value={imageUrls} onChange={updateImages} multiple={false} /><p className="mt-2 text-xs text-neutral-500">Remove the uploaded image and save an empty value to restore the shop.config.ts default.</p></div>}
       <textarea className="min-h-64 w-full rounded-lg border border-neutral-300 p-3 font-mono text-xs" spellCheck={false} value={editor} onChange={e => setEditor(e.target.value)} />
       <div className="mt-3 flex flex-wrap items-center gap-3"><button disabled={busy} onClick={() => void submit()} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? "Saving…" : resource === "settings" ? "Save settings" : editingId ? "Save changes" : "Create"}</button><button disabled={busy} onClick={() => void load()} className="rounded-lg border px-4 py-2 text-sm">Refresh</button>{message && <span role="status" className="text-sm text-neutral-600">{message}</span>}</div>
     </div>

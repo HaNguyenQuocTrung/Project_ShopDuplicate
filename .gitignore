@@ -11,3 +11,5 @@ coverage/
 *.tsbuildinfo
 prisma/*.db
 prisma/*.db-journal
+public/uploads/*
+!public/uploads/.gitkeep

@@ -10,6 +10,16 @@ A lightweight, white-label e-commerce starter built with Next.js App Router, Typ
 
 `npm run db:seed` creates or updates only the configured ADMIN account. To add one neutral placeholder product for UI testing, explicitly run `SEED_SAMPLE=true npm run db:seed`. Seeding does not reset or delete existing records.
 
+## Image uploads
+
+The admin product gallery, store logo, and homepage hero banner accept direct device uploads and external HTTP(S) image URLs. The upload API is protected by the same database-verified ADMIN role check as the other admin APIs. Uploaded files are validated by MIME type and file signature; the default per-file limit is 5MB.
+
+- `UPLOAD_DRIVER="local"` (default) stores images in `public/uploads/<shopSlug>/`. The upload directory is ignored by Git so store media is not included in a cloned starter template.
+- `MAX_UPLOAD_MB="5"` controls the maximum size per file. The server caps this setting at 20MB.
+- For S3-compatible object storage, set `UPLOAD_DRIVER="s3"` (also accepts `r2` or `cloudflare-r2`) and configure `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_PUBLIC_URL`. Set `S3_ENDPOINT` for Cloudflare R2, MinIO, or another custom endpoint; omit it for AWS S3. Configure the bucket/CDN public URL to serve uploaded media.
+
+The S3 driver uses the AWS SDK S3 client and requires bucket write permissions for the configured credentials. Use a separate bucket or prefix per store when multiple clones share cloud infrastructure.
+
 ## Useful commands
 
 - `npm run dev` — local development
