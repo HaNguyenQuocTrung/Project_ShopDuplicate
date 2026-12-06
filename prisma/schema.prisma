@@ -8,30 +8,21 @@ datasource db {
 }
 
 enum UserRole {
-  USER
   ADMIN
 }
 
 enum ProductStatus {
   DRAFT
   ACTIVE
-  ARCHIVED
-}
-
-enum VariantAvailability {
-  IN_STOCK
-  PREORDER
   OUT_OF_STOCK
 }
 
 enum OrderStatus {
   PENDING
   PAID
-  PROCESSING
   SHIPPING
   COMPLETED
   CANCELLED
-  REFUNDED
 }
 
 enum PaymentMethod {
@@ -43,12 +34,6 @@ enum PaymentStatus {
   PENDING
   PAID
   FAILED
-  REFUNDED
-}
-
-enum DiscountType {
-  PERCENTAGE
-  FIXED_AMOUNT
 }
 
 model User {
@@ -56,33 +41,14 @@ model User {
   name         String
   email        String    @unique
   passwordHash String
-  phone        String?
-  role         UserRole  @default(USER)
+  role         UserRole  @default(ADMIN)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
-  addresses    Address[]
   orders       Order[]
 
   @@index([role, createdAt])
 }
 
-model Address {
-  id          String   @id @default(cuid())
-  userId      String
-  recipient   String
-  phone       String
-  province    String
-  district    String
-  ward        String
-  street      String
-  postalCode  String?
-  isDefault   Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, isDefault])
-}
 
 model Category {
   id          String     @id @default(cuid())
@@ -92,41 +58,37 @@ model Category {
   imageUrl    String?
   isActive    Boolean    @default(true)
   sortOrder   Int        @default(0)
-  parentId    String?
-  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children    Category[] @relation("CategoryTree")
   products    Product[]
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  @@index([parentId, sortOrder])
   @@index([isActive, sortOrder])
 }
 
 model Product {
   id             String        @id @default(cuid())
-  categoryId     String
+  categoryId     String?
   name           String
   slug           String        @unique
-  code           String        @unique
+  code           String?       @unique
   description    String        @db.Text
+  price          Int           @default(0)
+  stock          Int           @default(0)
   shortDescription String?
   status         ProductStatus @default(DRAFT)
   isFeatured     Boolean       @default(false)
-  attributes     Json          @default("[]") @db.JsonB
   seoTitle       String?
   seoDescription String?
   publishedAt    DateTime?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
-  category       Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category       Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   images         ProductImage[]
   variants       ProductVariant[]
 
   @@index([categoryId, status])
   @@index([status, publishedAt])
   @@index([isFeatured, status])
-  @@index([attributes( type: Gin )], map: "Product_attributes_gin")
 }
 
 model ProductImage {
@@ -144,13 +106,11 @@ model ProductImage {
 model ProductVariant {
   id             String               @id @default(cuid())
   productId      String
-  sku            String               @unique
-  name           String
-  attributes     Json                 @default("[]") @db.JsonB
+  sku            String?              @unique
+  label          String
   price          Int
   compareAtPrice Int?
   stock          Int                  @default(0)
-  availability   VariantAvailability  @default(IN_STOCK)
   isActive       Boolean              @default(true)
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
@@ -159,8 +119,6 @@ model ProductVariant {
   inventoryLogs  InventoryMovement[]
 
   @@index([productId, isActive])
-  @@index([availability, stock])
-  @@index([attributes( type: Gin )], map: "ProductVariant_attributes_gin")
 }
 
 model InventoryMovement {
@@ -177,36 +135,15 @@ model InventoryMovement {
   @@index([orderId])
 }
 
-model Coupon {
-  id            String       @id @default(cuid())
-  code          String       @unique
-  description   String?
-  discountType  DiscountType
-  discountValue Int
-  minOrderValue Int          @default(0)
-  maxDiscount   Int?
-  usageLimit    Int?
-  usedCount     Int          @default(0)
-  startsAt      DateTime?
-  expiresAt     DateTime?
-  isActive      Boolean      @default(true)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  orders        Order[]
-
-  @@index([isActive, startsAt, expiresAt])
-}
 
 model Order {
   id              String        @id @default(cuid())
   orderCode       String        @unique
   userId          String?
-  couponId        String?
   status          OrderStatus   @default(PENDING)
   paymentMethod   PaymentMethod
   paymentStatus   PaymentStatus @default(PENDING)
   subtotal        Int
-  discount        Int            @default(0)
   shippingFee     Int            @default(0)
   total           Int
   recipientName   String
@@ -223,7 +160,6 @@ model Order {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  coupon          Coupon?        @relation(fields: [couponId], references: [id], onDelete: SetNull)
   items           OrderItem[]
   payment         Payment?
 
@@ -239,7 +175,6 @@ model OrderItem {
   productName       String
   variantName       String
   sku               String
-  attributesSnapshot Json           @default("[]") @db.JsonB
   unitPrice         Int
   quantity          Int
   lineTotal         Int

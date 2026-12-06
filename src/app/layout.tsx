@@ -8,9 +8,9 @@ import { AuthSessionProvider } from "@/components/auth/session-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: shopConfig.brand.name, template: `%s | ${shopConfig.brand.name}` },
-  description: shopConfig.brand.slogan,
-  icons: { icon: shopConfig.brand.faviconUrl },
+  title: { default: shopConfig.shopName, template: `%s | ${shopConfig.shopName}` },
+  description: shopConfig.tagline,
+  icons: { icon: shopConfig.faviconUrl },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

@@ -1,31 +1,24 @@
-# Project ShopDuplicate
+# Blank Store Starter
 
-Clone-ready, config-driven e-commerce starter built with Next.js App Router, TypeScript, Tailwind CSS, Prisma, PostgreSQL, Zustand, and Auth.js.
+A lightweight, white-label e-commerce starter built with Next.js App Router, TypeScript, Tailwind CSS, Prisma, PostgreSQL, Zustand, and Auth.js. The default database seed creates only the ADMIN account. No products or categories are inserted unless explicitly requested.
 
-## Quick start
+## Create a new store in 3 steps
 
-1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `AUTH_SECRET`, and a strong `ADMIN_PASSWORD`.
-2. Install dependencies with `npm install`.
-3. Validate and generate Prisma Client: `npm run db:validate && npm run db:generate`.
-4. Apply the schema to a development database: `npm run db:push`.
-5. Seed the selected preset: `SEED_PRESET=default npm run db:seed`.
-6. Start the app: `npm run dev`.
+1. **Clone and configure `.env`.** Set `DATABASE_URL`, `AUTH_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` (at least 12 characters). Start from `.env.example`.
+2. **Set the store identity in `src/config/shop.config.ts`.** Change `shopName`, `shopSlug`, tagline, hero content, theme colors, contact details, and payment toggles. Environment variables can override these defaults; VietQR bank credentials stay server-only in `.env`.
+3. **Initialize and launch.** Run `npm install`, then `npm run db:push && npm run db:seed && npm run dev`. Open `/admin`, sign in with the configured admin credentials, and add products and optional categories.
 
-If `ADMIN_PASSWORD` is omitted, the seed runner generates a random development password and prints it with the admin email once. Store it securely.
+`npm run db:seed` creates or updates only the configured ADMIN account. To add one neutral placeholder product for UI testing, explicitly run `SEED_SAMPLE=true npm run db:seed`. Seeding does not reset or delete existing records.
 
-## Clone to another shop
-
-Set a unique `NEXT_PUBLIC_SHOP_SLUG`, update the brand/theme variables in `.env`, and add a seed folder under `prisma/seeds/<preset>` with its product data. The Zustand cart persistence key is namespaced by the public shop slug.
-
-`src/config/shop.config.ts` contains server-only defaults, including bank transfer details. `src/config/shop.public.ts` exposes only browser-safe brand, theme, content, and shipping settings. Never prefix bank credentials or secrets with `NEXT_PUBLIC_`.
-
-## Commands
+## Useful commands
 
 - `npm run dev` — local development
-- `npm run build` — generate Prisma Client and build the production app
 - `npm run typecheck` — TypeScript validation
 - `npm run lint` — ESLint
-- `npm run db:validate` — validate Prisma schema
+- `npm run build` — production build
+- `npm run db:validate` — validate the Prisma schema
 - `npm run db:generate` — generate Prisma Client
-- `npm run db:push` — synchronize the development database schema
-- `npm run db:seed` — seed the selected preset
+- `npm run db:push` — apply schema changes to the configured database
+- `npm run db:seed` — ADMIN-only seed by default
+
+Use a new, dedicated database for each cloned store. The schema is the shared application model; products, variants, images, and optional flat categories belong to the store database.

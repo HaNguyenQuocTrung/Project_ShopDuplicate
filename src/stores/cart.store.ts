@@ -2,20 +2,18 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { shopConfig } from "@/config/shop.public";
+import { shopConfig } from "@/config/shop.config";
 
 export type CartItem = {
   variantId: string;
   productId: string;
   name: string;
-  variantName: string;
+  variantLabel: string;
   sku: string;
   imageUrl: string;
   unitPrice: number;
   stock: number;
-  availability: "IN_STOCK" | "PREORDER" | "OUT_OF_STOCK";
   quantity: number;
-  attributes: { name: string; value: string }[];
 };
 
 type CartState = {
@@ -36,19 +34,19 @@ export const useCartStore = create<CartState>()(
       isOpen: false,
       addItem: (item, quantity = 1) =>
         set((state) => {
-          if (item.availability === "OUT_OF_STOCK" || (item.availability !== "PREORDER" && item.stock < 1)) return state;
+          if (item.stock < 1) return state;
           const existing = state.items.find((entry) => entry.variantId === item.variantId);
           if (existing) {
             return {
-              items: state.items.map((entry) =>
-                entry.variantId === item.variantId
-                  ? { ...entry, quantity: Math.min(entry.stock, entry.quantity + quantity) }
-                  : entry,
-              ),
+              items: state.items.map((entry) => {
+                if (entry.variantId !== item.variantId) return entry;
+                const currentStock = Math.min(entry.stock, item.stock);
+                return { ...entry, stock: currentStock, quantity: Math.min(currentStock, entry.quantity + quantity) };
+              }),
               isOpen: true,
             };
           }
-          return { items: [...state.items, { ...item, stock: item.availability === "PREORDER" ? Math.max(10, item.stock) : item.stock, quantity: Math.max(1, Math.min(item.availability === "PREORDER" ? Math.max(10, item.stock) : item.stock, quantity)) }], isOpen: true };
+          return { items: [...state.items, { ...item, stock: item.stock, quantity: Math.max(1, Math.min(item.stock, quantity)) }], isOpen: true };
         }),
       setQuantity: (variantId, quantity) =>
         set((state) => ({

@@ -14,6 +14,6 @@ export const authOptions: NextAuthOptions = {
   } })],
   callbacks: {
     async jwt({ token, user }) { if (user) { token.id = user.id; token.role = (user as typeof user & { role?: string }).role; } return token; },
-    async session({ session, token }) { if (session.user) { session.user.id = String(token.id ?? ""); session.user.role = String(token.role ?? "USER"); } return session; },
+    async session({ session, token }) { if (session.user) { session.user.id = String(token.id ?? ""); session.user.role = String(token.role ?? ""); } return session; },
   },
 };

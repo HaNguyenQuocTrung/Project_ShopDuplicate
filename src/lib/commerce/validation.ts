@@ -10,8 +10,6 @@ export const checkoutSchema = z.object({
   ward: z.string().trim().min(2, "Vui lòng nhập phường/xã."),
   street: z.string().trim().min(5, "Vui lòng nhập địa chỉ cụ thể."),
   customerNote: z.string().trim().max(500).optional().default(""),
-  couponCode: z.string().trim().max(40).optional().default(""),
   paymentMethod: z.enum(["COD", "BANK_TRANSFER"]),
   items: z.array(z.object({ variantId: z.string().min(1), quantity: z.number().int().min(1).max(50) })).min(1).max(50),
 });
-export const couponSchema = z.object({ code: z.string().trim().min(2).max(40), subtotal: z.number().int().nonnegative() });
