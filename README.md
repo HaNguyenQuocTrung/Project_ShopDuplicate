@@ -20,6 +20,33 @@ The admin product gallery, store logo, and homepage hero banner accept direct de
 
 The S3 driver uses the AWS SDK S3 client and requires bucket write permissions for the configured credentials. Use a separate bucket or prefix per store when multiple clones share cloud infrastructure.
 
+## Automatic VietQR bank-transfer confirmation
+
+The server exposes one provider-agnostic webhook endpoint: `POST /api/webhooks/payment`. It supports SePay, PayOS, or both through `PAYMENT_WEBHOOK_PROVIDER`. Each cloned store must configure its own bank account and provider credentials in its server environment; never commit real credentials or expose them through `NEXT_PUBLIC_` variables.
+
+### Configure a provider
+
+Set `PAYMENT_WEBHOOK_PROVIDER="sepay"` and `SEPAY_WEBHOOK_API_KEY` for SePay. Register `https://<your-domain>/api/webhooks/payment` in the SePay webhook settings. Requests must include `Authorization: Apikey <your-key>` (the `x-sepay-api-key` header is also accepted). Configure SePay to send JSON and use API Key authentication; unauthenticated webhook mode is intentionally rejected.
+
+For PayOS, set `PAYMENT_WEBHOOK_PROVIDER="payos"`, `PAYOS_CHECKSUM_KEY`, `PAYOS_CLIENT_ID`, and `PAYOS_API_KEY`, then register `https://<your-domain>/api/webhooks/payment` as the payment webhook URL in the PayOS integration settings. The endpoint validates the HMAC-SHA256 signature using `PAYOS_CHECKSUM_KEY`; the client ID and API key are retained as provider configuration for the store's PayOS integration.
+
+The current checkout continues to generate a standard VietQR bank-transfer image; it does not create a PayOS payment link. To use PayOS notifications, the store must also create a PayOS payment request for the order and include the generated `orderCode` in the PayOS payment description so the signed webhook can match it. SePay can monitor the bank account used by the existing VietQR checkout directly.
+
+Set `PAYMENT_WEBHOOK_PROVIDER="auto"` only when the same endpoint intentionally accepts both providers. The request must still pass the selected provider's authentication/signature verification. Leave the provider unset to keep automatic confirmation disabled. Restart/redeploy the application after changing environment variables.
+
+### Local testing
+
+1. Run the app with `npm run dev` and expose port 3000 through a trusted HTTPS tunnel (for example, Cloudflare Tunnel or ngrok).
+2. Set the provider webhook URL in its dashboard to `https://<your-tunnel-host>/api/webhooks/payment`.
+3. Use test/sandbox credentials and a test bank transfer. The transfer note must contain the exact order code shown at checkout (for example, `OD261207ABC123`). For SePay, configure an inbound-transfer webhook; for PayOS, configure the payment webhook and checksum key from the same PayOS application.
+4. Watch the application server logs for structured `payment_webhook` outcomes. Never paste credentials or signed production payloads into logs or issue trackers.
+
+### Payment and inventory behavior
+
+Only inbound transfers with an identifiable order code and an exact VND amount match are accepted. A valid notification moves an eligible `PENDING` bank-transfer order and its `Payment` record to `PAID`, recording the provider transaction reference and payment timestamp. Repeated notifications are acknowledged idempotently. Cancelled orders and amount mismatches are not auto-confirmed and require manual review. Checkout already reserves stock and writes `ORDER_PLACED` inventory movements, so the webhook does not modify stock or create inventory movements. COD and the existing admin status workflow are unchanged.
+
+Run `npm test` for webhook verification, transfer normalization, payment transition, mismatch, cancellation, and duplicate-delivery tests.
+
 ## Useful commands
 
 - `npm run dev` — local development
