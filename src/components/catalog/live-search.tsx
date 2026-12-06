@@ -1,0 +1,16 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { CatalogProduct } from "@/lib/commerce/types";
+const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
+export function LiveSearch() {
+  const [query, setQuery] = useState(""); const [results, setResults] = useState<CatalogProduct[]>([]); const [open, setOpen] = useState(false); const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  useEffect(() => { const term = query.trim(); if (!term) return; const timer = window.setTimeout(async () => { setLoading(true); try { const response = await fetch(`/api/catalog?q=${encodeURIComponent(term)}&limit=6`); const data = await response.json(); setResults(data.items ?? []); setOpen(true); } finally { setLoading(false); } }, 280); return () => window.clearTimeout(timer); }, [query]);
+  return <div className="relative w-full max-w-xl"><div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3"><Search className="h-4 w-4 shrink-0 text-[var(--muted)]" /><input aria-label="Tìm sản phẩm" value={query} onFocus={() => query && setOpen(true)} onChange={(e) => { setQuery(e.target.value); if (!e.target.value.trim()) { setResults([]); setLoading(false); setOpen(false); } }} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "Enter") router.push(`/shop?q=${encodeURIComponent(query)}`); }} placeholder="Tìm tên, SKU hoặc thuộc tính..." className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />{query && <button aria-label="Xóa tìm kiếm" onClick={() => { setQuery(""); setResults([]); setOpen(false); }}><X className="h-4 w-4" /></button>}</div>
+    {open && query && <><button aria-label="Đóng kết quả" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} /><div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">{loading ? <p className="p-4 text-sm text-[var(--muted)]">Đang tìm...</p> : results.length ? results.map((item) => <Link key={item.id} href={`/products/${item.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 border-b border-[var(--border)] p-3 last:border-0 hover:bg-[var(--surface-muted)]"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-muted)]">{item.images[0] && <Image src={item.images[0].url} alt="" fill sizes="48px" unoptimized className="object-cover" />}</div><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="text-xs text-[var(--muted)]">{item.code} · {item.variants[0]?.sku}</span></span><span className="text-xs font-semibold">{money.format(item.minPrice)}</span></Link>) : <p className="p-4 text-sm text-[var(--muted)]">Không tìm thấy sản phẩm phù hợp.</p>}<Link href={`/shop?q=${encodeURIComponent(query)}`} onClick={() => setOpen(false)} className="block bg-[var(--surface-muted)] p-3 text-center text-sm font-semibold text-[var(--primary)]">Xem tất cả kết quả</Link></div></>}
+  </div>;
+}
